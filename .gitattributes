@@ -2,3 +2,8 @@
 * -text
 # Windows CRLF is intentional; keep normal whitespace-error checks enabled.
 * whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+# Generated HTML outputs: exclude from GitHub's language statistics.
+reports/dashboard.html linguist-generated=true
+reports/portfolio.html linguist-generated=true
+powerbi/dashboard_template.html linguist-generated=true
+screenshots/index.html linguist-generated=true

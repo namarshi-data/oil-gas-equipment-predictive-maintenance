@@ -71,13 +71,15 @@ def test_bad_markers_refuse_before_any_outputs_are_written(tmp_path, damage):
 
 
 def test_generated_metrics_reconcile_to_delivered_evidence():
-    metrics, policies, models, events = readme_builder.load_evidence(ROOT)
-    sections = readme_builder.render_sections(metrics, policies, models)
+    metrics, policies, models, events, limited = readme_builder.load_evidence(ROOT)
+    sections = readme_builder.render_sections(metrics, policies, models, limited)
     headline = sections["PORTFOLIO_HEADLINE"]
-    assert "19-day median warning" in headline
-    assert "82.0% less unplanned downtime" in headline
-    assert "C$13.42M/year" in headline and "C$4.93M/year" in headline
-    assert headline.count("vs. current") == 4
+    assert "37 of 44 with no limit on crew visits, against 13 for 90-day servicing" in headline
+    assert "limited to 3 visits a week: 30 of 44, against 7" in headline
+    assert "a median of 19 days before each prevented failure" in headline
+    assert "82.0% lower than 90-day servicing with no crew limit, and 67.3% lower" in headline
+    assert "C$13.42M/year" in headline
+    assert "Simulation results, not field-validated savings." in headline
     assert "| **Gradient boosting** | 0.90 | 0.931 | 99.1% | 66.2% | 0.036 |" in sections["PORTFOLIO_MODELS"]
     assert "| Fixed 90-day | 13 / 31 | 81 | 2,607.1 | 3,093.1 | C$4,527,234 |" in sections["PORTFOLIO_POLICIES"]
     records = readme_builder.chart_records(events)
@@ -87,7 +89,8 @@ def test_generated_metrics_reconcile_to_delivered_evidence():
 
 
 def test_check_mode_is_read_only_even_when_evidence_blocks_are_stale(tmp_path):
-    for relative in ("artifacts/metrics.json", "reports/test_models.csv", "data/processed/dashboard/event_outcomes.csv"):
+    for relative in ("artifacts/metrics.json", "reports/test_models.csv", "data/processed/dashboard/event_outcomes.csv",
+                     "reports/operations_policies.csv"):
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, target)
@@ -100,7 +103,8 @@ def test_check_mode_is_read_only_even_when_evidence_blocks_are_stale(tmp_path):
 
 
 def test_mismatched_headline_refuses_before_updating_readme_or_chart(tmp_path):
-    for relative in ("artifacts/metrics.json", "reports/test_models.csv", "data/processed/dashboard/event_outcomes.csv"):
+    for relative in ("artifacts/metrics.json", "reports/test_models.csv", "data/processed/dashboard/event_outcomes.csv",
+                     "reports/operations_policies.csv"):
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, target)

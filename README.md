@@ -1,16 +1,17 @@
 <!-- PORTFOLIO_HEADLINE:START -->
 # Predictive Maintenance for Oil & Gas Operations
 
-A reproducible maintenance decision workflow that classifies **next-30-day equipment failure** from **daily synthetic SCADA-style telemetry**, then compares predictive service with reactive repairs and fixed 90-day servicing.
+A maintenance decision workflow on **synthetic SCADA-style telemetry**: a model scores each asset's risk of failing in the next 30 days, and a replay compares acting on those scores with reactive repairs and fixed 90-day servicing.
 
 *Synthetic Alberta-inspired scenario · 80 assets · 18 months of history · 91-day held-out replay · CAD estimates*
 
-**Simulation results, not field-validated savings.** Annual costs extrapolate a deliberately failure-rich replay of the same fleet. Gross avoided repairs are already included in operating savings; incremental program costs are considered separately.
+**What the replay shows**
 
-- **C$13.42M/year modeled operating savings vs. current fixed-interval maintenance.**
-- **82.0% less unplanned downtime vs. current fixed-interval maintenance** (90-day servicing).
-- **19-day median warning vs. current reactive maintenance's 0 days**, among 37 of 44 failures caught in simulation.
-- **C$4.93M/year modeled emergency-repair avoidance vs. current reactive maintenance** (an included cost component).
+- **Failures prevented:** 37 of 44 with no limit on crew visits, against 13 for 90-day servicing. With crews limited to 3 visits a week: 30 of 44, against 7.
+- **Warning time:** a median of 19 days before each prevented failure; reactive maintenance gets none.
+- **Unplanned downtime:** 82.0% lower than 90-day servicing with no crew limit, and 67.3% lower at 3 visits a week.
+
+**Simulation results, not field-validated savings.** The replay uses a deliberately failure-rich synthetic fleet, and costs are annualized from a 91-day window. The modeled cost comparison (C$13.42M/year against 90-day servicing with no crew limit) is in the [business case](#5-maintenance-policy-and-business-case), with its assumptions.
 
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![SQL](https://img.shields.io/badge/SQL-003B57?logo=sqlite&logoColor=white) ![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white) ![Azure ML templates](https://img.shields.io/badge/Azure_ML-templates-0078D4) ![Power BI](https://img.shields.io/badge/Power_BI-PBIP-F2C811)
 
@@ -25,10 +26,10 @@ A reproducible maintenance decision workflow that classifies **next-30-day equip
 
 | Role | Evidence to inspect |
 |---|---|
+| **Power BI / Analytics** | [Dashboard guide](docs/powerbi.md): atomic facts, filter-aware DAX, dynamic site RLS and reporting acceptance checks. |
 | **Data Scientist** | [Model card](docs/model-card.md): causal features, temporal evaluation and validation-only threshold selection. [Generalization](docs/generalization.md): independent fleets, calibration and uncertainty. |
 | **ML Engineer** | [Operating design](docs/mlops.md): provenance, batch-contract validation, quality advisories, mature-label monitoring and deployment gates. |
 | **AI Engineer** | [Evidence assistant](docs/ai-assistant.md): site-scoped queries, deterministic calculations, citations and authorization/injection evaluations. |
-| **Power BI / Analytics** | [Dashboard guide](docs/powerbi.md): atomic facts, filter-aware DAX, dynamic site RLS and reporting acceptance checks. |
 
 ### Visual evidence
 

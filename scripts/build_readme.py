@@ -27,6 +27,7 @@ MODELS = (("logistic_regression", "Logistic regression"),
           ("hist_gradient_boosting", "**Gradient boosting**"))
 CHART_PATH = Path("reports/figures/failure_warning_summary.png")
 CHART_DATA_PATH = Path("reports/readme_chart_data.csv")
+LIMITED_WEEKLY_VISITS = 3  # realistic crew-capacity scenario reported beside the unconstrained reference
 
 
 def validate_regions(text):
@@ -95,24 +96,38 @@ def load_evidence(root):
         for name in ("threshold", "average_precision", "precision", "recall", "brier_score", "rows"):
             if not np.isclose(models.loc[record["algorithm"], name], record[name]):
                 raise ValueError(f"Model CSV and metrics disagree: {record['algorithm']} / {name}")
-    return metrics, table, models, events
+    capacity = pd.read_csv(root / "reports/operations_policies.csv")
+    reference = capacity[capacity.dispatch_delay_days.eq(2)
+                         & capacity.weekly_capacity.eq(capacity.weekly_capacity.max())].set_index("policy")
+    for policy in ("predictive", "fixed_90_day"):
+        if int(reference.loc[policy].caught_failures) != int(table.loc[policy].caught_failures):
+            raise ValueError(f"Unconstrained capacity replay does not match the headline policy table: {policy}")
+    limited = capacity[capacity.dispatch_delay_days.eq(2)
+                       & capacity.weekly_capacity.eq(LIMITED_WEEKLY_VISITS)].set_index("policy")
+    if set(("predictive", "fixed_90_day")) - set(limited.index):
+        raise ValueError("Capacity-limited replay results are missing from reports/operations_policies.csv")
+    return metrics, table, models, events, limited
 
 
-def render_sections(metrics, table, models):
+def render_sections(metrics, table, models, limited):
     head = metrics["headline"]
     pred = table.loc["predictive"]
+    fixed = table.loc["fixed_90_day"]
+    lim_pred, lim_fixed = limited.loc["predictive"], limited.loc["fixed_90_day"]
+    lim_reduction = 100 * (1 - lim_pred.unplanned_downtime_hours / lim_fixed.unplanned_downtime_hours)
     headline = f"""# Predictive Maintenance for Oil & Gas Operations
 
-A reproducible maintenance decision workflow that classifies **next-30-day equipment failure** from **daily synthetic SCADA-style telemetry**, then compares predictive service with reactive repairs and fixed 90-day servicing.
+A maintenance decision workflow on **synthetic SCADA-style telemetry**: a model scores each asset's risk of failing in the next 30 days, and a replay compares acting on those scores with reactive repairs and fixed 90-day servicing.
 
 *Synthetic Alberta-inspired scenario · {metrics['data']['assets']} assets · 18 months of history · {round(pred.evaluation_years * 365.25)}-day held-out replay · CAD estimates*
 
-**Simulation results, not field-validated savings.** Annual costs extrapolate a deliberately failure-rich replay of the same fleet. Gross avoided repairs are already included in operating savings; incremental program costs are considered separately.
+**What the replay shows**
 
-- **C${head['annualized_net_savings_cad'] / 1e6:.2f}M/year modeled operating savings vs. current fixed-interval maintenance.**
-- **{head['unplanned_downtime_reduction_pct']:.1f}% less unplanned downtime vs. current fixed-interval maintenance** (90-day servicing).
-- **{head['median_warning_days']:g}-day median warning vs. current reactive maintenance's 0 days**, among {int(pred.caught_failures)} of {int(pred.event_count)} failures caught in simulation.
-- **C${head['annualized_emergency_repair_savings_cad'] / 1e6:.2f}M/year modeled emergency-repair avoidance vs. current reactive maintenance** (an included cost component).
+- **Failures prevented:** {int(pred.caught_failures)} of {int(pred.event_count)} with no limit on crew visits, against {int(fixed.caught_failures)} for 90-day servicing. With crews limited to {LIMITED_WEEKLY_VISITS} visits a week: {int(lim_pred.caught_failures)} of {int(lim_pred.event_count)}, against {int(lim_fixed.caught_failures)}.
+- **Warning time:** a median of {head['median_warning_days']:g} days before each prevented failure; reactive maintenance gets none.
+- **Unplanned downtime:** {head['unplanned_downtime_reduction_pct']:.1f}% lower than 90-day servicing with no crew limit, and {lim_reduction:.1f}% lower at {LIMITED_WEEKLY_VISITS} visits a week.
+
+**Simulation results, not field-validated savings.** The replay uses a deliberately failure-rich synthetic fleet, and costs are annualized from a {round(pred.evaluation_years * 365.25)}-day window. The modeled cost comparison (C${head['annualized_net_savings_cad'] / 1e6:.2f}M/year against 90-day servicing with no crew limit) is in the [business case](#5-maintenance-policy-and-business-case), with its assumptions.
 
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![SQL](https://img.shields.io/badge/SQL-003B57?logo=sqlite&logoColor=white) ![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white) ![Azure ML templates](https://img.shields.io/badge/Azure_ML-templates-0078D4) ![Power BI](https://img.shields.io/badge/Power_BI-PBIP-F2C811)
 
@@ -185,8 +200,8 @@ def build(root=ROOT, *, check=False):
     readme = root / "README.md"
     original = readme.read_bytes().decode("utf-8")
     validate_regions(original)  # Fail before reading evidence or writing any output.
-    metrics, table, models, events = load_evidence(root)
-    updated = update_regions(original, render_sections(metrics, table, models))
+    metrics, table, models, events, limited = load_evidence(root)
+    updated = update_regions(original, render_sections(metrics, table, models, limited))
     records = chart_records(events)
     stale = []
     if updated != original:
